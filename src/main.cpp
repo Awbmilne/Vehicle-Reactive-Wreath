@@ -1,12 +1,16 @@
 #include <Arduino.h>
 #include <Bounce2.h>
 #include <FastLED.h>
-// #include <boost/preprocessor/repetition/enum.hpp>
 
 #define STRING_LENGTH 100
 #define LEDS_TYPE WS2811
-#define FRONT_LEDS_SIGNAL 1 // Signal pin for the Front light string
-#define REAR_LEDS_SIGNAL 2 // Signal pin for the Rear light string
+#define FRONT_LEDS_SIGNAL 11 // Signal pin for the Front light string
+#define REAR_LEDS_SIGNAL 12 // Signal pin for the Rear light string
+#define LEFT_INPUT_PIN 2 // Input pin for left turn signal / brake
+#define RIGHT_INPUT_PIN 3 // Input pin for right turn signal / brake
+#define REVERSE_INPUT_PIN 4 // Input pin for the reverse signal
+#define DRL_INPUT_PIN 5 // Input for the DRL / Parking Lights
+
 #define SIGNAL_DEBOUNCE_INTERVAL 25 // Debounce interval for light signals in milliseconds
 #define BOOT_ANIMATION_TIME 4000 // Boot animation time in milliseconds
 
@@ -16,14 +20,43 @@
 #define REAR_DRL_COLOR CRGB(0x7F, 0x00, 0x00) // Half Red for DRL
 #define BOOT_ANIMATION_COLOR CRGB::FairyLight
 
+#ifdef DEBUG_BUILD
+  #define DEBUG_SERIAL(x) Serial.print(x);
+  #define DEBUG_SERIALLN(x) Serial.println(x);
+#else
+  #define DEBUG_SERIAL(x) ((void)0);
+  #define DEBUG_SERIALLN(x) ((void)0);
+#endif
 #define BERNOULLI(p) random(10000) < (p * 10000.0)
 
+class PullupBounce : public Bounce{
+  public:
+    PullupBounce(int pin, int mode, int interval){
+      pinMode(pin, mode);
+      attach(pin, interval);
+    }
+    bool read(){
+      return !this->Bounce::read();
+    }
+    bool fell(){
+      return !this->Bounce::rose();
+    }
+    bool rose(){
+      return !this->Bounce::fell();
+    }
+};
 
 bool booting = true;
 CRGB rearLights[STRING_LENGTH];
 CRGB frontLights[STRING_LENGTH];
 
 struct SignalState{
+  SignalState(){
+    pinMode(LEFT_INPUT_PIN, INPUT_PULLUP);
+    pinMode(RIGHT_INPUT_PIN, INPUT_PULLUP);
+    pinMode(REVERSE_INPUT_PIN, INPUT_PULLUP);
+    pinMode(DRL_INPUT_PIN, INPUT_PULLUP);
+  }
   // Enum for light signals
   enum Signal {
     LeftTurn,
@@ -33,10 +66,11 @@ struct SignalState{
   };
 
   // Bounce objects for each light signal
-  Bounce leftTurn = Bounce(LeftTurn, SIGNAL_DEBOUNCE_INTERVAL);
-  Bounce rightTurn = Bounce(RightTurn, SIGNAL_DEBOUNCE_INTERVAL);
-  Bounce reverse = Bounce(Reverse, SIGNAL_DEBOUNCE_INTERVAL);
-  Bounce drl = Bounce(DRL, SIGNAL_DEBOUNCE_INTERVAL);
+  PullupBounce leftTurn = PullupBounce(LEFT_INPUT_PIN, INPUT_PULLUP, SIGNAL_DEBOUNCE_INTERVAL);
+  PullupBounce rightTurn = PullupBounce(RIGHT_INPUT_PIN, INPUT_PULLUP, SIGNAL_DEBOUNCE_INTERVAL);
+  PullupBounce reverse = PullupBounce(REVERSE_INPUT_PIN, INPUT_PULLUP, SIGNAL_DEBOUNCE_INTERVAL);
+  PullupBounce drl = PullupBounce(DRL_INPUT_PIN, INPUT_PULLUP, SIGNAL_DEBOUNCE_INTERVAL);
+  
   //LATER: Determine if Jeep JL 7 pin has trailer brakes signaling. Incorporate into lighting logic.
 
   // Update all Bounce objects
@@ -122,14 +156,17 @@ void handleRearLights() {
 
 
 void setup() {
+  #if DEBUG_BUILD
   Serial.begin(115200);
+  #endif
   
   // Configure the RGB LED strings
   FastLED.addLeds<WS2811, FRONT_LEDS_SIGNAL>(frontLights, STRING_LENGTH);
   FastLED.addLeds<WS2811, REAR_LEDS_SIGNAL>(rearLights, STRING_LENGTH);
-  
-  
-  Serial.println("Jeep wreath controller ready");
+
+  // signalState.leftTurn.pinMode(LEFT_INPUT_PIN, INPUT_PULLUP);
+
+  DEBUG_SERIALLN("Jeep wreath controller ready");
 }
 
 
@@ -139,6 +176,24 @@ void loop() {
 
   handleFrontLights();
   handleRearLights();
+
+  // Serial Log light state changes
+  if (signalState.leftTurn.changed()){
+    DEBUG_SERIAL("Left Turn Signal ");
+    DEBUG_SERIALLN(signalState.leftTurn.read() ? "Active" : "Inactive");
+  }
+  if (signalState.rightTurn.changed()){
+    DEBUG_SERIAL("Right Turn Signal ");
+    DEBUG_SERIALLN(signalState.rightTurn.read() ? "Active" : "Inactive");
+  }
+  if (signalState.reverse.changed()){
+    DEBUG_SERIAL("Reverse Lights ");
+    DEBUG_SERIALLN(signalState.reverse.read() ? "Active" : "Inactive");
+  }
+  if (signalState.drl.changed()){
+    DEBUG_SERIAL("DRL Lights ");
+    DEBUG_SERIALLN(signalState.drl.read() ? "Active" : "Inactive");
+  }
 
   booting = false;
   FastLED.show();
