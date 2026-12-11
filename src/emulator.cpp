@@ -73,7 +73,9 @@ void emuPoll(uint32_t now) {
     printFlag(vehicle.brake[SIDE_LEFT]);
     printFlag(vehicle.brake[SIDE_RIGHT]);
     Serial.write(' ');
-    Serial.print(settings.brightness);
+    Serial.print(settings.frontMax);
+    Serial.write(' ');
+    Serial.print(settings.rearMax);
     printFlag(lightsBooting());
     printFlag(settings.frontSwap);
     printFlag(settings.rearSwap);

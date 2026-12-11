@@ -274,12 +274,50 @@ void test_boot_skipped_by_brake_or_indicator() {
   assertRange(rearLeds, 0, LED_COUNT, DEF_COLOR_BRAKE);
 }
 
+// ------------------------------------------------------- maximum brightness ---
+
+// c scaled by level/255, rounded: what each string's maximum brightness should produce.
+static uint32_t scaled(uint32_t c, uint8_t level) {
+  uint32_t out = 0;
+  for (int8_t shift = 16; shift >= 0; shift -= 8) {
+    out |= ((((c >> shift) & 0xFF) * level + 127) / 255) << shift;
+  }
+  return out;
+}
+
+// Every colour of a string, including the indicators and the startup animation, scales
+// with that string's maximum; the other string is unaffected.
+void test_max_brightness_scales_each_string() {
+  settings.frontMax = 128;
+  settings.rearMax = 64;
+  vehicle.in[IN_DRL] = true;
+  renderNormal();
+  assertRange(frontLeds, 0, LED_COUNT, scaled(DEF_COLOR_FRONT, 128));
+  assertRange(rearLeds, 0, LED_COUNT, scaled(DEF_COLOR_REAR, 64));
+
+  vehicle.indicating[SIDE_LEFT] = vehicle.in[IN_LEFT] = true; // left flash on
+  renderNormal();
+  assertRange(frontLeds, 0, LED_HALF, scaled(DEF_COLOR_FRONT_TURN, 128));
+  assertRange(rearLeds, 0, LED_HALF, scaled(DEF_COLOR_REAR_TURN, 64));
+
+  memset(&vehicle, 0, sizeof(vehicle));
+  lightsStartBoot(T0);
+  lightsRender(T0 + BOOT_SPARKLE_MS + BOOT_HOLD_MS / 2); // fully lit
+  assertRange(frontLeds, 0, LED_COUNT, scaled(DEF_COLOR_BOOT, 128));
+  assertRange(rearLeds, 0, LED_COUNT, scaled(DEF_COLOR_BOOT, 64));
+
+  settings.frontMax = 0; // off
+  lightsRender(T0 + BOOT_SPARKLE_MS + BOOT_HOLD_MS / 2);
+  assertRange(frontLeds, 0, LED_COUNT, 0);
+}
+
 // -------------------------------------------------------------------- settings ---
 
 void test_settings_defaults_and_names() {
   TEST_ASSERT_EQUAL_HEX32(DEF_COLOR_FRONT_TURN, rgb(settings.color[C_FRONT_TURN]));
   TEST_ASSERT_EQUAL_HEX32(DEF_COLOR_BRAKE, rgb(settings.color[C_BRAKE]));
-  TEST_ASSERT_EQUAL(DEF_BRIGHTNESS, settings.brightness);
+  TEST_ASSERT_EQUAL(DEF_FRONT_MAX, settings.frontMax);
+  TEST_ASSERT_EQUAL(DEF_REAR_MAX, settings.rearMax);
   TEST_ASSERT_EQUAL(C_FRONT, colorFind("front"));
   TEST_ASSERT_EQUAL(C_FRONT_TURN, colorFind("front_turn"));
   TEST_ASSERT_EQUAL(C_BOOT, colorFind("boot"));
@@ -306,6 +344,7 @@ void setup() {
   RUN_TEST(test_boot_sparkle_keeps_hue);
   RUN_TEST(test_boot_fade_keeps_hue);
   RUN_TEST(test_boot_skipped_by_brake_or_indicator);
+  RUN_TEST(test_max_brightness_scales_each_string);
   RUN_TEST(test_settings_defaults_and_names);
   UNITY_END();
 }

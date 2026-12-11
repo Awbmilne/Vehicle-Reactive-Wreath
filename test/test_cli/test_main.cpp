@@ -56,7 +56,7 @@ void test_set_colour_rejects_bad_values() {
 
 void test_commands_are_case_insensitive() {
   run("BRIGHT 50");
-  TEST_ASSERT_EQUAL(50, settings.brightness);
+  TEST_ASSERT_EQUAL(50, settings.frontMax);
   run("Set Rear #FF00ff");
   TEST_ASSERT_EQUAL_HEX32(0xFF00FF, rgb(settings.color[C_REAR]));
 }
@@ -65,17 +65,33 @@ void test_bright_twinkle_swap_defaults() {
   run("bright 100");
   run("twinkle 10 20");
   run("swap front");
-  TEST_ASSERT_EQUAL(100, settings.brightness);
+  TEST_ASSERT_EQUAL(100, settings.frontMax);
   TEST_ASSERT_EQUAL(10, settings.twinkleDepth);
   TEST_ASSERT_EQUAL(20, settings.twinkleSpeed);
   TEST_ASSERT_EQUAL(!DEF_FRONT_SWAP, settings.frontSwap);
   run("twinkle 5 0"); // speed 0 rejected
   TEST_ASSERT_EQUAL(10, settings.twinkleDepth);
   run("bright 256");
-  TEST_ASSERT_EQUAL(100, settings.brightness);
+  TEST_ASSERT_EQUAL(100, settings.frontMax);
   run("defaults");
-  TEST_ASSERT_EQUAL(DEF_BRIGHTNESS, settings.brightness);
+  TEST_ASSERT_EQUAL(DEF_FRONT_MAX, settings.frontMax);
   TEST_ASSERT_EQUAL(DEF_FRONT_SWAP, settings.frontSwap);
+}
+
+void test_bright_per_string() {
+  run("bright 100"); // both
+  TEST_ASSERT_EQUAL(100, settings.frontMax);
+  TEST_ASSERT_EQUAL(100, settings.rearMax);
+  run("bright front 40");
+  run("bright rear 200");
+  TEST_ASSERT_EQUAL(40, settings.frontMax);
+  TEST_ASSERT_EQUAL(200, settings.rearMax);
+  run("bright rear");     // missing value: rejected
+  run("bright side 10");  // unknown string: rejected
+  TEST_ASSERT_EQUAL(40, settings.frontMax);
+  TEST_ASSERT_EQUAL(200, settings.rearMax);
+  run("defaults");
+  TEST_ASSERT_EQUAL(DEF_REAR_MAX, settings.rearMax);
 }
 
 void test_signal_overrides() {
@@ -149,11 +165,11 @@ void test_backspace_and_overflow() {
   type("bright 12");
   cliHandleChar('\b', clock_);
   run("3"); // "bright 13"
-  TEST_ASSERT_EQUAL(13, settings.brightness);
+  TEST_ASSERT_EQUAL(13, settings.frontMax);
   for (uint8_t i = 0; i < CLI_BUF_LEN + 5; i++) cliHandleChar('x', clock_);
   run(""); // overflowing line is rejected whole
   run("bright 14"); // and the next line works
-  TEST_ASSERT_EQUAL(14, settings.brightness);
+  TEST_ASSERT_EQUAL(14, settings.frontMax);
 }
 
 // LED refresh pauses while a command is typed, and resumes when it is entered.
@@ -167,7 +183,7 @@ void test_typing_pauses_leds_until_enter() {
 
 void test_crlf_does_not_pause_leds() {
   type("bright 21\r\n");
-  TEST_ASSERT_EQUAL(21, settings.brightness);
+  TEST_ASSERT_EQUAL(21, settings.frontMax);
   TEST_ASSERT_FALSE(cliHoldLeds(clock_));
 }
 
@@ -186,6 +202,7 @@ void setup() {
   RUN_TEST(test_set_colour_rejects_bad_values);
   RUN_TEST(test_commands_are_case_insensitive);
   RUN_TEST(test_bright_twinkle_swap_defaults);
+  RUN_TEST(test_bright_per_string);
   RUN_TEST(test_signal_overrides);
   RUN_TEST(test_brake_keeps_flashing_side);
   RUN_TEST(test_hazard);

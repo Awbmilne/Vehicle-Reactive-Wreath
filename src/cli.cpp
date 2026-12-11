@@ -157,7 +157,8 @@ static void cmdHelp() {
     "Look:\n"
     "  colors               list colours\n"
     "  set <color> <#RRGGBB | r g b>\n"
-    "  bright <0-255>       global brightness\n"
+    "  bright [front|rear] <0-255>  maximum brightness of one or both strings\n"
+    "                       (every colour of that string scales with it)\n"
     "  twinkle <depth 0-255> [speed 1-255]\n"
     "  swap <front|rear>    swap which half is left/right\n"
     "  dump                 print settings as config.h defines\n"
@@ -195,8 +196,10 @@ static void cmdStatus() {
   Serial.print(F("  right "));
   printSideState(SIDE_RIGHT);
   Serial.println();
-  Serial.print(F("bright "));
-  Serial.print(settings.brightness);
+  Serial.print(F("bright front="));
+  Serial.print(settings.frontMax);
+  Serial.print(F(" rear="));
+  Serial.print(settings.rearMax);
   Serial.print(F("  twinkle "));
   Serial.print(settings.twinkleDepth);
   Serial.write(' ');
@@ -229,8 +232,10 @@ static void cmdDump() {
     Serial.print(F(" // "));
     Serial.println(colorDescription(i));
   }
-  printDefine(F("DEF_BRIGHTNESS"), 14);
-  Serial.println(settings.brightness);
+  printDefine(F("DEF_FRONT_MAX"), 13);
+  Serial.println(settings.frontMax);
+  printDefine(F("DEF_REAR_MAX"), 12);
+  Serial.println(settings.rearMax);
   printDefine(F("DEF_TWINKLE_DEPTH"), 17);
   Serial.println(settings.twinkleDepth);
   printDefine(F("DEF_TWINKLE_SPEED"), 17);
@@ -312,7 +317,12 @@ static void execute(char *line) {
   }
 
   if (is(cmd, PSTR("bright"))) {
-    if (!parseByte(a1, settings.brightness)) return err(F("expected 0-255"));
+    // bright <n> sets both strings; bright front|rear <n> sets one.
+    const bool front = is(a1, PSTR("front")), rear = is(a1, PSTR("rear"));
+    uint8_t level;
+    if (!parseByte((front || rear) ? a2 : a1, level)) return err(F("expected [front|rear] 0-255"));
+    if (!rear) settings.frontMax = level;
+    if (!front) settings.rearMax = level;
     return ok();
   }
 

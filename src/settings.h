@@ -17,7 +17,8 @@ enum ColorId : uint8_t {
 
 struct Settings {
   CRGB color[C_COUNT];
-  uint8_t brightness;
+  uint8_t frontMax;  // front string maximum brightness: every front colour is scaled by frontMax/255
+  uint8_t rearMax;   // rear string maximum brightness
   uint8_t twinkleDepth;
   uint8_t twinkleSpeed;
   bool frontSwap;

@@ -1,0 +1,210 @@
+% Jeep wreath controller - perfboard layout (pad-per-hole board, 0.1" pitch, 30 x 24 holes)
+% Page 1: component side, solder-side wiring shown "x-ray".  Page 2: solder side (mirrored).
+% Build: pdflatex perfboard_layout.tex
+\documentclass[tikz,border=8pt]{standalone}
+\usetikzlibrary{calc}
+
+\definecolor{boardc}{HTML}{F1E6C4}
+\definecolor{copper}{HTML}{D39A5E}
+\definecolor{gndc}{HTML}{202020}
+\definecolor{pwrc}{HTML}{C62828}
+\definecolor{v5c}{HTML}{EF6C00}
+\definecolor{sigc}{HTML}{1565C0}
+\definecolor{hcc}{HTML}{FFD000}
+
+\tikzset{
+  tr/.style={line width=1.7pt, line cap=round, line join=round},
+  gnd/.style={tr, draw=gndc},
+  pwr/.style={tr, draw=pwrc},
+  v5/.style={tr, draw=v5c},
+  sig/.style={tr, draw=sigc},
+  bus/.style={line width=3.4pt},                                   % thick bus wire core
+  hc/.style={line width=11pt, line cap=round, draw=hcc, opacity=0.6}, % high-current highlight
+  fly/.style={draw=magenta, line width=1.3pt, minimum size=4.4mm, inner sep=0pt},
+  lead/.style={fill=black!75},
+  pin/.style={font=\tiny, inner sep=1pt},
+  lbl/.style={font=\scriptsize, fill=white, fill opacity=0.85, text opacity=1, inner sep=1.2pt, rounded corners=1pt},
+}
+
+% ---------------------------------------------------------------- parts ---
+\newcommand{\leaddot}[2]{\fill[lead] (#1,#2) circle (0.17);}
+
+\newcommand{\nano}{%
+  \draw[comp, fill=teal!45] (3.45,6.14) rectangle (10.55,23.86);
+  \draw[comp, fill=gray!55] (5.6,23.3) rectangle (8.4,24.9);
+  \node[font=\tiny, align=center] at (7,24.25) {USB};
+  \node[font=\scriptsize\bfseries, rotate=90, align=center] at (7,15)
+    {U5 Arduino Nano\\[1pt]\normalfont\tiny in female headers, USB over the board edge};
+  \foreach \y/\n in {22/D12,21/D11,20/D10,19/D9,18/D8,17/D7,16/D6,15/D5,14/D4,13/D3,12/D2,11/GND,10/RST,9/RX0,8/TX1} {
+    \leaddot{10}{\y}
+    \node[pin, anchor=\aE] at (9.6,\y) {\n};
+  }
+  \foreach \y/\n in {22/D13,21/3V3,20/REF,19/A0,18/A1,17/A2,16/A3,15/A4,14/A5,13/A6,12/A7,11/5V,10/RST,9/GND,8/VIN} {
+    \leaddot{4}{\y}
+    \node[pin, anchor=\aW] at (4.4,\y) {\n};
+  }
+}
+
+% PC817, rotated so the LED (pins 1-2) faces the inputs and the transistor (pins 3-4) faces the Nano.
+% Row t: pin 3 emitter (x=13), pin 2 cathode (x=16).  Row t-1: pin 4 collector (x=13), pin 1 anode (x=16).
+\newcommand{\opto}[3]{% #1 top row t, #2 name, #3 function
+  \draw[comp, fill=gray!40] (13.22,#1-1.42) rectangle (15.78,#1+0.42);
+  \fill[black] (15.42,#1-1.08) circle (0.14);  % pin-1 marker
+  \node[font=\tiny\bfseries] at (14.5,#1-0.25) {#2};
+  \node[font=\tiny] at (14.5,#1-0.72) {#3};
+  \leaddot{13}{#1}\leaddot{13}{#1-1}\leaddot{16}{#1}\leaddot{16}{#1-1}
+}
+
+\newcommand{\res}[4]{% #1 x1, #2 x2, #3 y, #4 text
+  \draw[black!60, thick] (#1,#3) -- (#2,#3);
+  \draw[comp, fill=brown!35, rounded corners=1.5pt] (#1+0.72,#3-0.4) rectangle (#2-0.72,#3+0.4);
+  \node[font=\tiny] at ({(#1+#2)/2},#3) {#4};
+  \leaddot{#1}{#3}\leaddot{#2}{#3}
+}
+
+\newcommand{\dio}[4]{% #1 anode x, #2 cathode x, #3 y, #4 name   (band at the cathode end)
+  \draw[black!60, thick] (#1,#3) -- (#2,#3);
+  \draw[comp, fill=orange!45] (#1+0.72,#3-0.3) rectangle (#2-0.72,#3+0.3);
+  \fill[black] (#2-1.0,#3-0.3) rectangle (#2-0.78,#3+0.3);
+  \node[pin, anchor=\aW] at (#2+0.35,#3) {#4};
+  \leaddot{#1}{#3}\leaddot{#2}{#3}
+}
+
+\newcommand{\capC}{%
+  \draw[comp, fill=blue!25] (27,3) circle (2.45);
+  \node[font=\tiny\bfseries] at (27,4.75) {+};
+  \node[font=\tiny\bfseries] at (27,1.3) {$-$};
+  \node[font=\tiny, align=center] at (27,3) {C1 1000\,$\mu$F\\25\,V};
+  \leaddot{27}{4}\leaddot{27}{2}
+}
+
+% ------------------------------------------------------------- wiring ---
+\newcommand{\traces}{%
+  % high-current highlight (drawn first, underneath)
+  \draw[hc] (17,5) -- (27,5) -- (27,4);
+  \draw[hc] (17,1) -- (27,1) -- (27,2);
+  % ground
+  \draw[gnd] (14,18) -- (14,1);
+  \foreach \t in {18,15,12,9} { \draw[gnd] (13,\t) -- (16,\t); }
+  \draw[gnd] (3,9) -- (3,1) -- (17,1);
+  \draw[gnd] (1,9) -- (4,9);
+  \draw[gnd, bus] (17,1) -- (27,1) -- (27,2);
+  % +12 V and +5 V
+  \draw[pwr, bus] (17,5) -- (27,5) -- (27,4);
+  \draw[v5] (1,11) -- (4,11);
+  % input channels: anode -> resistor, diode cathode -> anode net, resistor -> input pad
+  \foreach \t in {18,15,12,9} {
+    \draw[sig] (16,\t-1) -- (17,\t-1);
+    \draw[sig] (17,\t-2) -- (17,\t-1);
+    \draw[sig] (21,\t-1) -- (23,\t-1);
+  }
+  % opto collectors -> Nano
+  \draw[sig] (13,17) -- (12,17) -- (12,15) -- (10,15);   % TAIL  -> D5
+  \draw[sig] (13,14) -- (10,14);                         % REV   -> D4
+  \draw[sig] (13,11) -- (12,11) -- (12,13) -- (10,13);   % RIGHT -> D3
+  \draw[sig] (13,8) -- (11,8) -- (11,12) -- (10,12);     % LEFT  -> D2
+  % LED data
+  \draw[sig] (10,21) -- (11,21) -- (11,20) -- (12,20);   % D11 -> R5
+  \draw[sig] (16,20) -- (18,20);
+  \draw[sig] (10,22) -- (12,22);                         % D12 -> R6
+  \draw[sig] (16,22) -- (18,22);
+}
+
+% ---------------------------------------------------------- whole board ---
+\newcommand{\pcb}{%
+  \fill[boardc, draw=black!60, rounded corners=2pt] (-0.6,-0.6) rectangle (29.6,23.6);
+  \foreach \x in {0,...,29} { \foreach \y in {0,...,23} {
+    \fill[copper] (\x,\y) circle (0.34);
+    \fill[white] (\x,\y) circle (0.13);
+  } }
+  \traces
+  % parts
+  \nano
+  \opto{18}{U4}{TAIL}
+  \opto{15}{U3}{REV}
+  \opto{12}{U2}{RIGHT}
+  \opto{9}{U1}{LEFT}
+  \res{17}{21}{17}{R4 1k5}\dio{14}{17}{16}{D4}
+  \res{17}{21}{14}{R3 1k5}\dio{14}{17}{13}{D3}
+  \res{17}{21}{11}{R2 1k5}\dio{14}{17}{10}{D2}
+  \res{17}{21}{8}{R1 1k5}\dio{14}{17}{7}{D1}
+  \res{12}{16}{20}{R5 330}
+  \res{12}{16}{22}{R6 330}
+  \capC
+  % flying-lead pads
+  \foreach \p in {(23,17),(23,14),(23,11),(23,8),(1,11),(1,9),(18,20),(18,22),
+                  (17,5),(17,1),(19,5),(19,1),(21,5),(21,1),(23,5),(23,1)} { \node[fly] at \p {}; }
+  % pad labels
+  \node[lbl, anchor=\aW] at (23.6,17) {TAIL/running (J1-3)};
+  \node[lbl, anchor=\aW] at (23.6,14) {REVERSE (J1-7)};
+  \node[lbl, anchor=\aW] at (23.6,11) {RIGHT stop/turn (J1-5)};
+  \node[lbl, anchor=\aW] at (23.6,8)  {LEFT stop/turn (J1-6)};
+  \node[lbl, anchor=\aW] at (18.6,20) {J2-3 DATA (front)};
+  \node[lbl, anchor=\aW] at (18.6,22) {J3-3 DATA (rear)};
+  \node[lbl, anchor=\aE] at (-0.9,11) {Buck OUT+ (+5\,V)};
+  \node[lbl, anchor=\aE] at (-0.9,9)  {Buck OUT$-$ (GND)};
+  \node[lbl, anchor=\aW] at (29.9,5) {\textbf{+12\,V row}};
+  \node[lbl, anchor=\aW] at (29.9,1) {\textbf{GND row}};
+  \foreach \x/\t in {17/{SUPPLY\\IN}, 19/{J2\\front}, 21/{J3\\rear}, 23/{BUCK\\IN}} {
+    \node[font=\scriptsize\bfseries, align=center, anchor=north] at (\x,-0.8) {\t};
+  }
+}
+
+\begin{document}
+% ======================================================= page 1: top view ===
+\begin{tikzpicture}[x=5.08mm, y=5.08mm]
+  \def\aW{west}\def\aE{east}
+  \tikzset{comp/.style={draw=black, thick, fill opacity=0.55, text opacity=1}}
+  \pcb
+  \node[anchor=south west, font=\Large\bfseries] at (-0.6,26.2) {Jeep wreath controller -- perfboard layout};
+  \node[anchor=south west] at (-0.6,25.3) {Component side. Solder-side wiring shown see-through.
+    30\,$\times$\,24-hole pad-per-hole board (approx.\ 7\,$\times$\,9\,cm), drawn at 2:1.};
+
+  % legend
+  \begin{scope}[shift={(31.2,22.5)}]
+    \node[anchor=west, font=\small\bfseries] at (0,0.6) {Legend};
+    \draw[hc] (0,-0.6) -- (1.6,-0.6); \draw[pwr, bus] (0,-0.6) -- (1.6,-0.6);
+    \node[anchor=west, font=\scriptsize, align=left] at (2,-0.6) {\textbf{High current}: 16\,AWG bare tinned bus wire,\\soldered at every hole (+12\,V shown)};
+    \draw[gnd, bus] (0,-2) -- (1.6,-2);   \node[anchor=west, font=\scriptsize] at (2,-2) {GND bus (high current part)};
+    \draw[gnd] (0,-3) -- (1.6,-3);        \node[anchor=west, font=\scriptsize] at (2,-3) {GND (logic)};
+    \draw[v5] (0,-4) -- (1.6,-4);         \node[anchor=west, font=\scriptsize] at (2,-4) {+5\,V from buck};
+    \draw[sig] (0,-5) -- (1.6,-5);        \node[anchor=west, font=\scriptsize] at (2,-5) {Signal (22--24\,AWG tinned wire / solder bridge)};
+    \node[fly] at (0.8,-6.2) {};          \node[anchor=west, font=\scriptsize] at (2,-6.2) {Pad for a flying lead (off-board part)};
+    \fill[black] (0.8,-7.3) circle (0.14);\node[anchor=west, font=\scriptsize] at (2,-7.3) {PC817 pin 1 (anode) marker};
+    \fill[black] (0.7,-8.4) rectangle (0.92,-8.1); \draw[black!60] (0.2,-8.25)--(1.4,-8.25);
+                                          \node[anchor=west, font=\scriptsize] at (2,-8.25) {Diode band = cathode};
+
+    \node[anchor=north west, font=\small\bfseries] at (0,-9.4) {Flying leads};
+    \node[anchor=north west, font=\scriptsize, align=left, text width=7.2cm] at (0,-10.3) {%
+      \textbf{SUPPLY IN}: +12\,V from the 4\,A panel fuse (J1-4 $\rightarrow$ fuse $\rightarrow$ pad),
+        GND from J1-1. \textbf{16\,AWG}.\\[2pt]
+      \textbf{J2/J3}: string +12\,V (pin 1) and GND (pin 2) on the +12\,V / GND rows. \textbf{18\,AWG}.
+        DATA (pin 3) from the pads by R5/R6, 22--24\,AWG.\\[2pt]
+      \textbf{BUCK IN}: buck module IN+/IN$-$. \textbf{BUCK OUT}: OUT+/OUT$-$ to the pads left of the Nano.
+        22\,AWG is plenty.\\[2pt]
+      \textbf{Trailer inputs}: J1-3/5/6/7 to the pads on the right, 22--24\,AWG.};
+  \end{scope}
+
+  % notes
+  \node[anchor=north west, font=\scriptsize, align=left, text width=20cm] at (-0.6,-3.2) {%
+    \textbf{Notes}\\[2pt]
+    $\bullet$ \textbf{High current (yellow)}: up to $\approx$5\,A flows from SUPPLY IN to J2/J3 on the +12\,V row and back on the GND row.
+      Pads and solder bridges alone are not enough: lay 16\,AWG bare tinned wire along each row, soldered at every hole,
+      and solder the 16/18\,AWG leads straight onto it. The GND row is only thick from SUPPLY IN to the right; the thin
+      part to the left carries logic ground only.\\
+    $\bullet$ Logic ground joins the power ground at SUPPLY IN (single point), so the strings' current does not flow through the logic wiring.\\
+    $\bullet$ PC817: pin-1 dot at the bottom right (towards the resistor). 1N4148 band to the right. C1: + lead to the +12\,V row.\\
+    $\bullet$ Socket the Nano in female headers. Its USB port overhangs the top edge so it can be programmed in place.
+      Check the Nano pin labels against your board's silkscreen before soldering.\\
+    $\bullet$ Set the buck module to 5.0\,V before connecting its OUT leads.};
+\end{tikzpicture}
+
+% ================================================== page 2: solder side ===
+\begin{tikzpicture}[x={(-5.08mm,0)}, y=5.08mm]
+  \def\aW{east}\def\aE{west}
+  \tikzset{comp/.style={draw=black!45, dashed, fill opacity=0, text opacity=0.6}}
+  \pcb
+  \node[anchor=south west, font=\Large\bfseries] at (29.6,26.2) {Perfboard layout -- solder side (mirrored)};
+  \node[anchor=south west] at (29.6,25.3) {Seen from below, for wiring. Part outlines are dashed; dark dots are part leads.};
+\end{tikzpicture}
+\end{document}

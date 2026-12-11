@@ -23,7 +23,8 @@
 #define INPUT_RELEASE_MS    30   // input only reads "off" after this long with no active sample
                                  // (filters contact bounce and PWM-dimmed lamp circuits)
 #define EDGE_SYNC_MS        60   // left+right edges this close together count as simultaneous (brake/hazard)
-#define INDICATOR_HOLD_MS   1000 // a side stays "indicating" this long after its last flash edge
+#define INDICATOR_HOLD_MS   1000 // a side stays "indicating" this long after its last flash edgegit 
+ 
 #define FLASH_PHASE_MIN_MS  150  // on/off phase lengths that look like a flasher (hazard detection)
 #define FLASH_PHASE_MAX_MS  900
 #define FLASH_JITTER_PCT    15   // a steady flasher repeats each on (and off) time within this %...
@@ -58,8 +59,9 @@
 #define DEF_COLOR_REAR_TURN     0xFF0000 // Rear indicator
 #define DEF_COLOR_REVERSE       0xFFFFFF // Rear while reversing
 #define DEF_COLOR_BOOT          0xFF9D2A // Startup sparkle
-#define DEF_BRIGHTNESS          255      // Global brightness 0-255
-#define DEF_TWINKLE_DEPTH       100       // Front twinkle strength 0-255 (0 = off)
-#define DEF_TWINKLE_SPEED       30        // Front twinkle speed 1-255
+#define DEF_FRONT_MAX           50       // Front string maximum brightness 0-255 (scales every front colour)
+#define DEF_REAR_MAX            50       // Rear string maximum brightness 0-255 (scales every rear colour)
+#define DEF_TWINKLE_DEPTH       100      // Front twinkle strength 0-255 (0 = off)
+#define DEF_TWINKLE_SPEED       30       // Front twinkle speed 1-255
 #define DEF_FRONT_SWAP          0        // 1 = LEDs 0-49 are the RIGHT side of the front wreath
 #define DEF_REAR_SWAP           0        // 1 = LEDs 0-49 are the RIGHT side of the rear wreath

@@ -37,10 +37,7 @@ void loop() {
   if (now - lastFrame >= FRAME_MS) {
     lastFrame = now;
     lightsRender(now);
-    if (!cliHoldLeds(now)) {
-      FastLED.setBrightness(settings.brightness);
-      FastLED.show();
-    }
+    if (!cliHoldLeds(now)) FastLED.show(); // brightness is already applied per string
   }
 
   emuPoll(now);

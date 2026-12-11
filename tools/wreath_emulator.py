@@ -37,7 +37,7 @@ PANEL = 2 * RING_RADIUS + 60
 
 # Fields of the "#S" status line, in order (see src/emulator.h).
 STATUS_FIELDS = ("left", "right", "rev", "drl", "ind_l", "ind_r", "brk_l", "brk_r",
-                 "bright", "booting", "front_swap", "rear_swap", "leds_paused")
+                 "bright_f", "bright_r", "booting", "front_swap", "rear_swap", "leds_paused")
 
 
 def find_port():
@@ -295,13 +295,13 @@ class App:
         self.console.see("end")
 
     def colors(self, hexdata):
-        bright = int(self.status.get("bright", 255)) / 255
+        # Frames arrive as sent to the LEDs (each string's maximum brightness applied).
         gamma = self.gamma.get()
         out = []
         for i in range(0, LED_COUNT * 6, 6):
             rgb = []
             for j in (0, 2, 4):
-                v = int(hexdata[i + j:i + j + 2], 16) * bright / 255
+                v = int(hexdata[i + j:i + j + 2], 16) / 255
                 # LEDs look much brighter at low duty than a screen at the same value
                 rgb.append(round(255 * (v ** (1 / 2.2) if gamma else v)))
             out.append(tuple(rgb))
@@ -343,7 +343,7 @@ class App:
         flags = [side("left", "ind_l", "brk_l"), side("right", "ind_r", "brk_r"),
                  "tail/DRL on" if s["drl"] == "1" else "tail/DRL off",
                  "REVERSE" if s["rev"] == "1" else "",
-                 f"bright {s['bright']}",
+                 f"max front {s['bright_f']} rear {s['bright_r']}",
                  "STARTUP" if s["booting"] == "1" else "",
                  "(real LEDs paused while typing)" if s["leds_paused"] == "1" else ""]
         self.state_text.set("   ".join(f for f in flags if f))

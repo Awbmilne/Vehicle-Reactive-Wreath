@@ -35,7 +35,8 @@ void settingsReset() {
   for (uint8_t i = 0; i < C_COUNT; i++) {
     settings.color[i] = CRGB(pgm_read_dword(&DEFAULT_COLORS[i]));
   }
-  settings.brightness = DEF_BRIGHTNESS;
+  settings.frontMax = DEF_FRONT_MAX;
+  settings.rearMax = DEF_REAR_MAX;
   settings.twinkleDepth = DEF_TWINKLE_DEPTH;
   settings.twinkleSpeed = DEF_TWINKLE_SPEED;
   settings.frontSwap = DEF_FRONT_SWAP;

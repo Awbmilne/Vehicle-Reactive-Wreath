@@ -1,0 +1,128 @@
+% Jeep wreath controller - wiring schematic
+% Build: pdflatex wreath_controller.tex   (needs the circuitikz package; Overleaf works too)
+\documentclass[border=12pt]{standalone}
+\usepackage[american]{circuitikz}
+\usetikzlibrary{fit, calc}
+
+% One trailer-input channel: series resistor, reverse-protection diode and a PC817.
+% #1 y position   #2 resistor   #3 diode   #4 opto   #5 unique id
+% The channel's input arrives from J1 at (2.2, y); the opto output leaves at (13, y) to the Nano.
+\newcommand{\optochannel}[5]{%
+  \begin{scope}[shift={(0,#1)}]
+    \draw (2.2,0) -- (2.8,0) to[R, l=$#2$, a=$1.5\,\mathrm{k}\Omega$] (4.8,0) -- (6.5,0)
+          to[full led] (6.5,-1.6) -- (5.4,-1.6);
+    \draw (5.4,-1.6) to[D, l=$#3$, *-*] (5.4,0);
+    \draw (5.4,-1.6) node[ground]{};
+    \node[npn] (Q#5) at (8.4,-0.8) {};
+    \draw (Q#5.E) node[ground]{};
+    \draw (Q#5.C) |- (13,0);
+    % light coupling LED -> phototransistor
+    \draw[-latex, thin] ($(Q#5.B)+(-0.65,0.45)$) -- ($(Q#5.B)+(-0.05,0.15)$);
+    \draw[-latex, thin] ($(Q#5.B)+(-0.65,0.05)$) -- ($(Q#5.B)+(-0.05,-0.25)$);
+    % PC817 package outline and pin numbers (1 anode, 2 cathode, 3 emitter, 4 collector)
+    \node[draw, dashed, rounded corners, inner xsep=4pt, inner ysep=1pt,
+          fit={(6.0,-0.1) (6.0,-1.5) (Q#5.C) (Q#5.E)},
+          label={[font=\scriptsize, align=center]right:#4\\PC817}] {};
+    \node[font=\tiny, anchor=east] at (6.45,-0.2) {1};
+    \node[font=\tiny, anchor=east] at (6.45,-1.4) {2};
+    \node[font=\tiny, anchor=west] at ($(Q#5.E)+(0.03,0.2)$) {3};
+    \node[font=\tiny, anchor=west] at ($(Q#5.C)+(0.03,-0.2)$) {4};
+  \end{scope}%
+}
+
+\begin{document}
+\begin{circuitikz}[font=\small]
+  \ctikzset{bipoles/length=1.1cm}
+
+  % ---------------------------------------------------------------- titles ---
+  \node[anchor=west, font=\Large\bfseries] at (-1.8,20) {Jeep wreath controller};
+  \node[anchor=west] at (-1.8,19.35) {Trailer plug inputs $\rightarrow$ PC817 optocouplers $\rightarrow$ Arduino Nano $\rightarrow$ 2 $\times$ WS2811 strings (12\,V, 100 LEDs)};
+
+  % ------------------------------------------------- J1: 7-pin trailer plug ---
+  \draw[thick] (-1.8,1.2) rectangle (2.2,16.3);
+  \node[align=center, font=\footnotesize\bfseries] at (0.2,17.0) {J1 -- 7-pin aviation\\(male, board side)};
+  \foreach \y/\txt in {15.5/{4\ \ +12\,V battery},
+                       13/{6\ \ Left stop/turn},
+                       10.5/{5\ \ Right stop/turn},
+                       8/{7\ \ Reverse},
+                       5.5/{3\ \ Tail/running},
+                       3.5/{2\ \ Elec.\ brake},
+                       2/{1\ \ Ground}} {
+    \node[anchor=east, font=\footnotesize] at (2.1,\y) {\txt};
+    \draw (2.2,\y) node[ocirc]{};
+  }
+  \draw (2.2,3.5) -- (2.8,3.5) node[right, font=\footnotesize]{n.c.};
+  \draw (2.2,2) -- (3,2) node[ground]{};
+
+  % ---------------------------------------------------- +12 V rail and fuse ---
+  \draw (2.2,15.5) -- (3,15.5) -- (3,18.5)
+        to[fuse, l=$F_1$, a={4\,A (panel mount)}] (6.5,18.5) -- (29.5,18.5);
+  \node[anchor=south west, font=\footnotesize] at (6.7,18.5) {+12\,V (fused)};
+
+  % -------------------------------------------------- input opto channels ---
+  \optochannel{13}{R_1}{D_1}{U1}{A}
+  \optochannel{10.5}{R_2}{D_2}{U2}{B}
+  \optochannel{8}{R_3}{D_3}{U3}{C}
+  \optochannel{5.5}{R_4}{D_4}{U4}{D}
+
+  % ------------------------------------------------------- Arduino Nano ---
+  \draw[thick] (13,1.2) rectangle (17,16.3);
+  \node[align=center, font=\bfseries] at (15,8.9) {U5\\Arduino Nano\\(ATmega328)};
+  \node[align=center, font=\scriptsize] at (15,7.4) {D2--D5: INPUT\_PULLUP\\(LOW = circuit on)};
+  \foreach \y/\txt in {13/D2, 10.5/D3, 8/D4, 5.5/D5}
+    \node[anchor=west, font=\footnotesize] at (13,\y) {\txt};
+  \foreach \y/\txt in {14.5/5V, 10.5/D11, 5.5/D12, 2/GND}
+    \node[anchor=east, font=\footnotesize] at (17,\y) {\txt};
+  \draw (17,2) -- (18,2) node[ground]{};
+
+  % ------------------------------------------- U6: 12 V -> 5 V buck module ---
+  \draw[thick] (19,13.5) rectangle (22.5,16.5);
+  \node[align=center, font=\footnotesize] at (20.9,15.2) {U6 adjustable\\buck converter\\\textbf{set to 5.0\,V}};
+  \node[font=\tiny, anchor=north] at (19.6,16.5) {IN+};
+  \node[font=\tiny, anchor=south] at (19.6,13.5) {IN$-$};
+  \node[font=\tiny, anchor=south] at (21.9,13.5) {OUT$-$};
+  \node[font=\tiny, anchor=west]  at (19,14.5) {OUT+};
+  \draw (19.6,18.5) node[circ]{} -- (19.6,16.5);
+  \draw (19.6,13.5) node[ground]{};
+  \draw (21.9,13.5) node[ground]{};
+  \draw (19,14.5) -- (17,14.5);
+  \node[anchor=south, font=\footnotesize] at (18,14.5) {+5\,V};
+
+  % --------------------------------------------- LED string connectors ---
+  % J2 front, J3 rear: 3-pin aviation, 1 = +12 V, 2 = GND, 3 = DATA (5 V logic)
+  \foreach \yt/\jn/\what in {12.5/J2/{Front wreath}, 7.5/J3/{Rear wreath}} {
+    \draw[thick] (25,\yt+0.6) rectangle (28.6,\yt-2.6);
+    \node[align=center, font=\footnotesize\bfseries, anchor=south] at (26.8,\yt+0.6) {\jn\ -- \what\\3-pin aviation};
+    \node[anchor=west, font=\footnotesize] at (25.1,\yt)   {1\ \ +12\,V};
+    \node[anchor=west, font=\footnotesize] at (25.1,\yt-1) {2\ \ GND};
+    \node[anchor=west, font=\footnotesize] at (25.1,\yt-2) {3\ \ DATA};
+    \node[anchor=north, font=\scriptsize, align=center] at (26.8,\yt-2.65) {WS2811, 100 LEDs};
+    \draw (25,\yt-1) -- (24.6,\yt-1) node[ground]{};
+  }
+  % +12 V to pin 1 of both connectors
+  \draw (24,18.5) node[circ]{} -- (24,7.5) -- (25,7.5);
+  \draw (24,12.5) node[circ]{} -- (25,12.5);
+  % data lines with series resistors
+  \draw (17,10.5) -- (18,10.5) to[R, l=$R_5$, a=$330\,\Omega$] (20.5,10.5) -- (25,10.5);
+  \draw (17,5.5)  -- (18,5.5)  to[R, l=$R_6$, a=$330\,\Omega$] (20.5,5.5)  -- (25,5.5);
+  % bulk capacitor on the LED supply
+  \draw (29.5,18.5) to[eC, l_={$C_1$\ \ 1000\,$\mu$F 25\,V}] (29.5,16.2) node[ground]{};
+
+  % ------------------------------------------------------------- notes ---
+  \node[anchor=north west, text width=30cm, font=\footnotesize, align=left] at (-1.8,0.4) {%
+    \textbf{Notes}\\[2pt]
+    $\bullet$ J1 pin numbers follow the common 7-way RV blade order (1 GND, 2 electric brake,
+      3 tail, 4 +12\,V, 5 right, 6 left, 7 reverse). Match them to how your adapter is wired.\\
+    $\bullet$ $R_1$--$R_4$: (14.4\,V $-$ 1.2\,V) / 1.5\,k$\Omega$ $\approx$ 9\,mA through each opto LED
+      (7\,mA at 12\,V), 1/4\,W. $D_1$--$D_4$ (1N4148) protect the LEDs from reverse voltage.\\
+    $\bullet$ The phototransistors pull D2--D5 to GND; the Nano's internal pull-ups supply the HIGH
+      level, so no external pull-up resistors are needed.\\
+    $\bullet$ Adjust U6 to 5.0\,V \emph{before} connecting the Nano. Feed the Nano's 5V pin
+      (not VIN). All grounds are common (vehicle ground).\\
+    $\bullet$ $R_5$, $R_6$ sit close to the Nano and damp ringing on the data lines. $C_1$ sits close
+      to J2/J3 and absorbs the strings' current spikes.\\
+    $\bullet$ Fuse sizing: a 12\,V WS2811 string typically draws up to $\approx$2.5\,A at full white
+      (check your strings' rating). The firmware's colours stay well below that, so 4\,A is fine,
+      but full white on both strings at once could exceed it.};
+\end{circuitikz}
+\end{document}

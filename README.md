@@ -77,7 +77,9 @@ hazard on             hazard switch: both sides flash, decoded like the real plu
 drl on / rev on
 auto                  back to the real inputs
 set front_turn #FF5000   or   set brake 255 0 0
-bright 180
+bright 180            maximum brightness of both strings (0-255)
+bright front 120      ... or of one string (front|rear); every colour of that
+                      string, including indicators and startup, scales with it
 twinkle 60 12         depth, speed
 swap front            if left/right halves are the wrong way round
 dump                  print the current look as config.h #defines

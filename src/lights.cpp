@@ -197,6 +197,16 @@ static bool renderBoot(uint32_t now) {
   return true;
 }
 
+// Each string's maximum brightness scales its whole frame, the same hue-safe way as
+// every other dimming. The arrays are rendered from scratch every frame, so this is
+// done in place, and they (and the emulator stream) hold exactly what the LEDs show.
+static void applyMax(CRGB *leds, uint8_t level) {
+  if (level == 255) return;
+  for (uint8_t i = 0; i < LED_COUNT; i++) leds[i] = scaleColor(leds[i], level);
+}
+
 void lightsRender(uint32_t now) {
   if (!renderBoot(now)) renderNormal(now);
+  applyMax(frontLeds, settings.frontMax);
+  applyMax(rearLeds, settings.rearMax);
 }
