@@ -15,11 +15,12 @@ Opening the port resets the Nano, so the startup animation plays on connect.
 import argparse
 import math
 import queue
+import re
 import sys
 import threading
 import time
 import tkinter as tk
-from tkinter import scrolledtext
+from tkinter import colorchooser, scrolledtext
 
 try:
     import serial
@@ -38,6 +39,12 @@ PANEL = 2 * RING_RADIUS + 60
 # Fields of the "#S" status line, in order (see src/emulator.h).
 STATUS_FIELDS = ("left", "right", "rev", "drl", "ind_l", "ind_r", "brk_l", "brk_r",
                  "bright_f", "bright_r", "booting", "front_swap", "rear_swap", "leds_paused")
+
+# Tweakable colours, as named by the CLI's `colors` / `set` commands (see src/settings.cpp).
+COLOR_NAMES = ("front", "front_turn", "rear", "brake", "rear_turn", "reverse", "boot")
+# A colour as the CLI prints it: "  front_turn  0xFF4600  ..." (colors) or
+# "front_turn = 0xFF4600" (reply to set).
+COLOR_LINE = re.compile(r"^\s*([a-z_]+)\s+(?:=\s+)?0x([0-9A-Fa-f]{6})\b")
 
 
 def find_port():
@@ -172,7 +179,7 @@ class App:
         self.status = {}
         self.raw = {"F": None, "R": None}
         self.dirty = set()
-        self.brake_on = self.drl_on = self.rev_on = self.hazard_on = False
+        self.brake_on = self.drl_on = self.rev_on = self.hazard_on = self.halves_on = False
         self.emu_requested = False
         self.started = time.time()
 
@@ -196,10 +203,11 @@ class App:
             ("Indicator off", self.indicators_off),
             ("Hazard", self.toggle_hazard),
             ("Brake", self.toggle_brake),
-            ("Tail/DRL", self.toggle_drl),
+            ("Vehicle on", self.toggle_drl),  # tail/DRL input = vehicle running
             ("Reverse", self.toggle_rev),
             ("All auto", self.all_auto),
             ("Replay boot", lambda: self.send("boot")),
+            ("Halves", self.toggle_halves),  # assembly aid: left half red, right half green
         ]
         self.buttons = {}
         for text, cmd in buttons:
@@ -213,6 +221,7 @@ class App:
             brake.configure(text="Brake (hold)", command="")
             brake.bind("<ButtonPress-1>", lambda _e: self.set_brake(True))
             brake.bind("<ButtonRelease-1>", lambda _e: self.set_brake(False))
+        self.build_color_bar(root)
         self.gamma = tk.BooleanVar(value=True)
         tk.Checkbutton(bar, text="LED gamma", variable=self.gamma, bg="#1e1e1e", fg="#ccc",
                        selectcolor="#333", activebackground="#1e1e1e",
@@ -229,6 +238,46 @@ class App:
 
         root.protocol("WM_DELETE_WINDOW", self.close)
         root.after(20, self.poll)
+
+    # -------------------------------------------------------- colour picker --
+    def build_color_bar(self, root):
+        """Pick one of the controller's colours and change it live (`set <name> #RRGGBB`)."""
+        self.known_colors = {}  # name -> "#RRGGBB", learnt from the CLI's replies
+        bar = tk.Frame(root, bg="#1e1e1e")
+        bar.pack(fill="x", padx=8, pady=(0, 4))
+        tk.Label(bar, text="Colour:", bg="#1e1e1e", fg="#ccc").pack(side="left")
+        self.color_name = tk.StringVar(value=COLOR_NAMES[0])
+        menu = tk.OptionMenu(bar, self.color_name, *COLOR_NAMES, command=lambda _n: self.show_swatch())
+        menu.configure(width=11)
+        menu.pack(side="left", padx=2)
+        self.swatch = tk.Label(bar, text="  ?  ", width=10, relief="sunken", bg="#333", fg="#ccc")
+        self.swatch.pack(side="left", padx=4)
+        tk.Button(bar, text="Pick colour...", command=self.pick_color).pack(side="left", padx=2)
+        tk.Button(bar, text="Refresh", command=lambda: self.send("colors")).pack(side="left", padx=2)
+        tk.Button(bar, text="Dump for config.h", command=lambda: self.send("dump")).pack(side="left", padx=2)
+
+    def show_swatch(self):
+        value = self.known_colors.get(self.color_name.get())
+        if value:
+            r, g, b = (int(value[i:i + 2], 16) for i in (1, 3, 5))
+            text_color = "#000" if r * 0.3 + g * 0.6 + b * 0.1 > 128 else "#fff"
+            self.swatch.configure(text=value, bg=value, fg=text_color)
+        else:
+            self.swatch.configure(text="  ?  ", bg="#333", fg="#ccc")
+
+    def pick_color(self):
+        name = self.color_name.get()
+        chosen = colorchooser.askcolor(color=self.known_colors.get(name), title=f"Colour: {name}",
+                                       parent=self.root)
+        if chosen and chosen[1]:
+            self.send(f"set {name} {chosen[1].upper()}")  # the reply updates the swatch
+
+    def note_color(self, line):
+        m = COLOR_LINE.match(line)
+        if m and m.group(1) in COLOR_NAMES:
+            self.known_colors[m.group(1)] = "#" + m.group(2).upper()
+            if m.group(1) == self.color_name.get():
+                self.show_swatch()
 
     # ------------------------------------------------------------- commands --
     def send(self, command):
@@ -267,6 +316,13 @@ class App:
         if button:
             button.configure(relief="sunken" if on else "raised",
                              bg="#c86400" if on else self.button_bg)
+
+    def toggle_halves(self):
+        """Assembly aid: each string's left half red, right half green (latched while on)."""
+        self.halves_on = not self.halves_on
+        self.buttons["Halves"].configure(relief="sunken" if self.halves_on else "raised",
+                                         bg="#2e7d32" if self.halves_on else self.button_bg)
+        self.send(f"halves {'on' if self.halves_on else 'off'}")
 
     def toggle_brake(self):
         self.set_brake(not self.brake_on)
@@ -330,6 +386,7 @@ class App:
             pass  # partial frame line
         else:
             self.log(line)
+            self.note_color(line)
             if "ready" in line and not self.emu_requested:
                 self.request_emu()
 
@@ -341,7 +398,7 @@ class App:
                 return f"{name}: TURN"
             return f"{name}: BRAKE" if s[brk] == "1" else f"{name}: -"
         flags = [side("left", "ind_l", "brk_l"), side("right", "ind_r", "brk_r"),
-                 "tail/DRL on" if s["drl"] == "1" else "tail/DRL off",
+                 "VEHICLE ON" if s["drl"] == "1" else "vehicle off",
                  "REVERSE" if s["rev"] == "1" else "",
                  f"max front {s['bright_f']} rear {s['bright_r']}",
                  "STARTUP" if s["booting"] == "1" else "",
@@ -351,6 +408,7 @@ class App:
     def request_emu(self):
         self.emu_requested = True
         self.send("emu on")
+        self.send("colors")  # fills the colour picker's swatches
 
     def poll(self):
         try:

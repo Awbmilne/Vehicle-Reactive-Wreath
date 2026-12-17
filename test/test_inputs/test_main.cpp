@@ -1,55 +1,13 @@
 // Real input path tests: pins, pull-ups, the release filter and decoding of real
 // signals on the pins, in real time.
 //
-// WIRING REQUIRED - four jumpers on the Nano:
-//     D6 -> D2 (left)   D7 -> D3 (right)   D8 -> D4 (reverse)   D9 -> D5 (tail/DRL)
+// WIRING REQUIRED - four jumpers on the Nano, each driver next to its input:
+//     D6 -> D5 (left)   D8 -> D7 (right)   D10 -> D9 (tail/DRL)   D12 -> D11 (reverse)
+// (D3/D4 are the LED data pins and D13 has the on-board LED: keep jumpers off them.)
 // A driver pin is only ever pulled LOW or left floating (never driven HIGH), just like
 // an optocoupler, so this is safe with the optocouplers fitted too.
 
-#include <Arduino.h>
-#include <unity.h>
-#include "config.h"
-#include "lights.h"
-#include "signals.h"
-
-static const uint8_t DRIVER[IN_COUNT] = {6, 7, 8, 9}; // jumpered to LEFT, RIGHT, REVERSE, DRL inputs
-
-static void energise(uint8_t i) {
-  digitalWrite(DRIVER[i], LOW); // no pull-up while an input; LOW once an output
-  pinMode(DRIVER[i], OUTPUT);
-}
-static void release(uint8_t i) { pinMode(DRIVER[i], INPUT); }
-static void releaseAll() {
-  for (uint8_t i = 0; i < IN_COUNT; i++) release(i);
-}
-
-// Run the input side of the main loop for `ms` of real time.
-static void pump(uint32_t ms) {
-  const uint32_t start = millis();
-  while (millis() - start < ms) signalsUpdate(millis());
-}
-
-// Flash the given inputs (bitmask of 1 << IN_x) 350 ms on / 350 ms off for `ms`,
-// optionally holding others steadily on.
-static void flashFor(uint8_t flashMask, uint8_t steadyMask, uint32_t ms) {
-  const uint32_t start = millis();
-  while (millis() - start < ms) {
-    const bool on = ((millis() - start) / 350) % 2 == 0;
-    for (uint8_t i = 0; i < IN_COUNT; i++) {
-      const bool energised = (steadyMask & (1 << i)) || ((flashMask & (1 << i)) && on);
-      energised ? energise(i) : release(i);
-    }
-    signalsUpdate(millis());
-  }
-}
-
-void setUp() {
-  releaseAll();
-  delay(INPUT_RELEASE_MS + 10);
-  signalsReset();
-  pump(5);
-}
-void tearDown() { releaseAll(); }
+#include "../helpers/inputs_sim.h"
 
 // ------------------------------------------------------------------- wiring ---
 
@@ -104,63 +62,6 @@ static void pwmTest(uint16_t periodUs, uint16_t onUs) {
 void test_pwm_200hz_20pct_reads_steady_on() { pwmTest(5000, 1000); }
 void test_pwm_100hz_10pct_reads_steady_on() { pwmTest(10000, 1000); }
 
-// ------------------------------------------------------ decoding, real pins ---
-
-void test_real_left_indicator() {
-  flashFor(1 << IN_LEFT, 0, 1600);
-  TEST_ASSERT_TRUE(vehicle.indicating[SIDE_LEFT]);
-  TEST_ASSERT_FALSE(vehicle.indicating[SIDE_RIGHT]);
-  TEST_ASSERT_FALSE(vehicle.brake[SIDE_LEFT]);
-  TEST_ASSERT_FALSE(vehicle.brake[SIDE_RIGHT]);
-}
-
-void test_real_brake() {
-  energise(IN_LEFT);
-  energise(IN_RIGHT);
-  pump(300);
-  TEST_ASSERT_TRUE(vehicle.brake[SIDE_LEFT]);
-  TEST_ASSERT_TRUE(vehicle.brake[SIDE_RIGHT]);
-  TEST_ASSERT_FALSE(vehicle.indicating[SIDE_LEFT]);
-  TEST_ASSERT_FALSE(vehicle.indicating[SIDE_RIGHT]);
-}
-
-void test_real_right_indicator_while_braking() {
-  flashFor(1 << IN_RIGHT, 1 << IN_LEFT, 1600);
-  TEST_ASSERT_TRUE(vehicle.brake[SIDE_LEFT]);
-  TEST_ASSERT_TRUE(vehicle.indicating[SIDE_RIGHT]);
-  TEST_ASSERT_FALSE(vehicle.brake[SIDE_RIGHT]);
-}
-
-void test_real_hazards() {
-  flashFor((1 << IN_LEFT) | (1 << IN_RIGHT), 0, 2500);
-  TEST_ASSERT_TRUE(vehicle.indicating[SIDE_LEFT]);
-  TEST_ASSERT_TRUE(vehicle.indicating[SIDE_RIGHT]);
-}
-
-void test_real_reverse_and_tail() {
-  energise(IN_REVERSE);
-  energise(IN_DRL);
-  pump(5);
-  TEST_ASSERT_TRUE(vehicle.in[IN_REVERSE]);
-  TEST_ASSERT_TRUE(vehicle.in[IN_DRL]);
-  signalsSetOverride(IN_DRL, OV_OFF); // CLI override beats the real input
-  pump(5);
-  TEST_ASSERT_FALSE(vehicle.in[IN_DRL]);
-  TEST_ASSERT_TRUE(vehicle.hw[IN_DRL]);
-}
-
-void test_real_brake_skips_startup_animation() {
-  lightsStartBoot(millis());
-  pump(200);
-  lightsRender(millis());
-  TEST_ASSERT_TRUE(lightsBooting());
-  energise(IN_LEFT);
-  energise(IN_RIGHT);
-  pump(5);
-  lightsRender(millis());
-  TEST_ASSERT_FALSE(lightsBooting());
-}
-
 void setup() {
   delay(2000);
   releaseAll();
@@ -170,12 +71,6 @@ void setup() {
   RUN_TEST(test_input_on_immediately_off_after_release_delay);
   RUN_TEST(test_pwm_200hz_20pct_reads_steady_on);
   RUN_TEST(test_pwm_100hz_10pct_reads_steady_on);
-  RUN_TEST(test_real_left_indicator);
-  RUN_TEST(test_real_brake);
-  RUN_TEST(test_real_right_indicator_while_braking);
-  RUN_TEST(test_real_hazards);
-  RUN_TEST(test_real_reverse_and_tail);
-  RUN_TEST(test_real_brake_skips_startup_animation);
   UNITY_END();
   releaseAll();
 }

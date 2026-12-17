@@ -3,11 +3,10 @@
 
 // Runtime-tweakable look. Defaults come from config.h; the CLI edits these live.
 enum ColorId : uint8_t {
-  C_FRONT,      // front base, tail lights on
-  C_FRONT_OFF,  // front base, tail lights off
+  // All lights are off while the vehicle is off (tail/DRL input off).
+  C_FRONT,      // front base
   C_FRONT_TURN, // front indicator
-  C_REAR,       // rear base, tail lights on
-  C_REAR_OFF,   // rear base, tail lights off
+  C_REAR,       // rear base
   C_BRAKE,      // rear brake
   C_REAR_TURN,  // rear indicator
   C_REVERSE,    // rear while reversing

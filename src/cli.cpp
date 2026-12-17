@@ -127,7 +127,9 @@ static void printSideState(uint8_t s) {
 
 void cliPrintSignals() {
   emuFinishLine();
-  Serial.print(F("[sig] L="));
+  Serial.print(F("[sig] "));
+  Serial.print(millis()); // ms timestamp: lets flasher timings be measured from the log
+  Serial.print(F(" L="));
   Serial.print(vehicle.in[IN_LEFT]);
   Serial.print(F(" R="));
   Serial.print(vehicle.in[IN_RIGHT]);
@@ -165,6 +167,8 @@ static void cmdHelp() {
     "  defaults             restore compiled-in settings\n"
     "Other:\n"
     "  boot                 replay startup animation\n"
+    "  halves <on|off>      assembly aid: left half red, right half green (both strings,\n"
+    "                       after swap), even with the vehicle off\n"
     "  emu <on|off>         stream LED frames for wreath_emulator.py"));
 }
 
@@ -210,6 +214,8 @@ static void cmdStatus() {
   Serial.print(settings.rearSwap);
   Serial.print(F("  booting="));
   Serial.print(lightsBooting());
+  Serial.print(F("  halves="));
+  Serial.print(lightsHalves());
   Serial.print(F("  emu="));
   Serial.print(emuEnabled());
   Serial.print(F("  log="));
@@ -350,6 +356,13 @@ static void execute(char *line) {
 
   if (is(cmd, PSTR("boot"))) {
     lightsStartBoot(millis());
+    return ok();
+  }
+
+  if (is(cmd, PSTR("halves"))) {
+    int8_t on = parseOnOff(a1);
+    if (on < 0) return err(F("expected on|off"));
+    lightsSetHalves(on);
     return ok();
   }
 
