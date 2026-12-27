@@ -114,6 +114,12 @@ jobs:
               echo
               git log --no-merges --format='- %s (%h)' HEAD
             fi
+
+            echo
+            echo "---"
+            echo
+            echo "**Use at your own risk.** No warranty, and not certified for road use." \
+              "See the [disclaimer]($REPO_URL/blob/$TAG/DISCLAIMER.md)."
           } > notes.md
           cat notes.md
 

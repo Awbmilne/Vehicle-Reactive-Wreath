@@ -3,6 +3,11 @@
 Arduino Nano (ATmega328) firmware that drives a front and a rear WS2811 wreath
 (100 LEDs each) from the vehicle's 7-pin trailer plug.
 
+> [!WARNING]
+> Use at your own risk. This project comes with no warranty and is not certified for road use.
+> You are responsible for reviewing it, and for deciding whether it is legal where you drive and
+> reliable enough for your use. See the [disclaimer](DISCLAIMER.md).
+
 | Wreath | Behaviour |
 |--------|-----------|
 | Front  | Bright warm white while the vehicle is on (optional faint twinkle). Each half flashes amber with its indicator. |
@@ -152,3 +157,7 @@ python tools/wreath_visualizer.py --port COM8 --wraps 9
 double-click to reset. LEDs on the far side of the tube show through the body, and lit
 LEDs tint the greenery around them. Buttons and console are the same as the flat emulator,
 except that Brake is momentary: it brakes only while you hold it down.
+
+## License
+
+[MIT](LICENSE). See also the [disclaimer](DISCLAIMER.md).
