@@ -1,0 +1,56 @@
+name: Release
+
+# Creates a GitHub release for each semantic version tag, prefixed with "v", whose commit is
+# on main (v1.2.3, v1.2.3-rc154). Tags with a pre-release part become pre-releases.
+
+on:
+  push:
+    tags:
+      # Glob patterns, not regex ("." is literal, no groups), so the job does the full check
+      - 'v[0-9]+.[0-9]+.[0-9]+'     # v1.2.3
+      - 'v[0-9]+.[0-9]+.[0-9]+-*'   # v1.2.3-rc154
+      - 'v[0-9]+.[0-9]+.[0-9]+\+*'  # v1.2.3+build5
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # Full history, to tell whether the tag is on main
+
+      - name: Check tag
+        id: check
+        run: |
+          # Semantic Versioning 2.0.0: no leading zeros in numeric parts
+          num='(0|[1-9][0-9]*)'
+          pre='(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)'
+          build='[0-9a-zA-Z-]+'
+          semver="^v$num\.$num\.$num(-$pre(\.$pre)*)?(\+$build(\.$build)*)?$"
+
+          if [[ ! "$TAG" =~ $semver ]]; then
+            echo "::warning::$TAG is not a semantic version, no release created"
+            exit 0
+          fi
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::warning::$TAG is not on main, no release created"
+            exit 0
+          fi
+
+          # A hyphen after the "+" belongs to the build metadata, not a pre-release
+          if [[ "${TAG%%+*}" == *-* ]]; then prerelease=true; else prerelease=false; fi
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+          echo "release=true" >> "$GITHUB_OUTPUT"
+
+      - name: Create release
+        if: steps.check.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$TAG" --verify-tag --title "$TAG" --generate-notes
+          --prerelease=${{ steps.check.outputs.prerelease }}
