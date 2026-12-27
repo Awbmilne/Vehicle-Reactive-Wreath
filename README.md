@@ -8,6 +8,21 @@ Arduino Nano (ATmega328) firmware that drives a front and a rear WS2811 wreath
 > You are responsible for reviewing it, and for deciding whether it is legal where you drive and
 > reliable enough for your use. See the [disclaimer](DISCLAIMER.md).
 
+## Contents
+
+- [Behaviour](#behaviour)
+- [Inputs](#inputs)
+- [Build](#build)
+  - [LED colour-order calibration](#led-colour-order-calibration)
+  - [Fitting the strings to the wreaths](#fitting-the-strings-to-the-wreaths)
+- [Tests](#tests)
+- [Serial CLI](#serial-cli)
+- [Emulator](#emulator)
+- [Use of AI](#use-of-ai)
+- [License](#license)
+
+## Behaviour
+
 | Wreath | Behaviour |
 |--------|-----------|
 | Front  | Bright warm white while the vehicle is on (optional faint twinkle). Each half flashes amber with its indicator. |
@@ -157,6 +172,11 @@ python tools/wreath_visualizer.py --port COM8 --wraps 9
 double-click to reset. LEDs on the far side of the tube show through the body, and lit
 LEDs tint the greenery around them. Buttons and console are the same as the flat emulator,
 except that Brake is momentary: it brakes only while you hold it down.
+
+## Use of AI
+
+Software in this project was written with the support of AI tools. Keep this in mind when
+reviewing it for your own use, as described in the [disclaimer](DISCLAIMER.md).
 
 ## License
 
